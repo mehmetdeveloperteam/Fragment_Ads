@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 umask 077
 
-SOURCE_REF="mehmetdeveloperteam-one-command-fragment-ads"
+SOURCE_REF="main"
 ARCHIVE_URL="https://codeload.github.com/mehmetdeveloperteam/Fragment_Ads/tar.gz/${SOURCE_REF}"
 TMP_DIR=""
 

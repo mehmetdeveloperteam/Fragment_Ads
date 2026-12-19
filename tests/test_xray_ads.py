@@ -702,7 +702,7 @@ class StorageAndDatabaseTests(unittest.TestCase):
         readme = (root / "README.md").read_text(encoding="utf-8")
         self.assertIn(
             "https://raw.githubusercontent.com/mehmetdeveloperteam/Fragment_Ads/"
-            "mehmetdeveloperteam-one-command-fragment-ads/bootstrap.sh | sudo bash",
+            "main/bootstrap.sh | sudo bash",
             readme,
         )
         self.assertIn("فقط یک‌بار URL HTTPS فید", readme)
@@ -710,9 +710,7 @@ class StorageAndDatabaseTests(unittest.TestCase):
             'ARCHIVE_URL="https://codeload.github.com/mehmetdeveloperteam/Fragment_Ads/tar.gz/${SOURCE_REF}"',
             bootstrap,
         )
-        self.assertIn(
-            'SOURCE_REF="mehmetdeveloperteam-one-command-fragment-ads"', bootstrap
-        )
+        self.assertIn('SOURCE_REF="main"', bootstrap)
         self.assertIn("apt-get install -y --no-install-recommends", bootstrap)
         self.assertIn('bash "${STAGE_DIR}/install.sh"', bootstrap)
         self.assertIn(
