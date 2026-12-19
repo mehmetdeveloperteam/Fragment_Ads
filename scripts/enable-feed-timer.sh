@@ -4,7 +4,7 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 UNITS_DIR="${SCRIPT_DIR}/../systemd"
 TIMER_UNIT="fragment-ads-feed-update.timer"
-CALENDAR_SPEC="*-*-* *:0/5:00"
+CALENDAR_SPEC="*-*-* *:0/2:00"
 [[ -f "${UNITS_DIR}/fragment-ads-feed-update.service" ]] \
     || UNITS_DIR="/usr/local/lib/fragment-ads/systemd"
 [[ "${EUID}" -eq 0 ]] || { printf 'Run this utility as root (sudo).\n' >&2; exit 1; }
@@ -17,7 +17,7 @@ if ! command -v systemd-analyze >/dev/null; then
     exit 1
 fi
 if ! systemd-analyze calendar "${CALENDAR_SPEC}" >/dev/null 2>&1; then
-    printf 'ERROR: systemd rejected the five-minute feed timer calendar schedule.\n' >&2
+    printf 'ERROR: systemd rejected the two-minute feed timer calendar schedule.\n' >&2
     exit 1
 fi
 if systemctl is-active --quiet "${TIMER_UNIT}"; then
@@ -62,7 +62,7 @@ if ! next_trigger="$(awk -v unit="${TIMER_UNIT}" '
     printf '%s\n' "${timer_listing}" >&2
     exit 1
 fi
-printf 'Feed timer is active (every five minutes); next trigger: %s\n' "${next_trigger}"
+printf 'Feed timer is active (every two minutes); next trigger: %s\n' "${next_trigger}"
 printf 'systemd fetches the saved source URL and validates the feed.\n'
 printf 'A valid changed feed replaces the managed ads outbounds shown in Sanaei /panel/outbound. An unchanged feed alone does not trigger a config update or restart; separate Xray-template changes may still apply.\n'
 printf 'Disable with: systemctl disable --now fragment-ads-feed-update.timer\n'

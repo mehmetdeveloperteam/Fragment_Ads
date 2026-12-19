@@ -1093,7 +1093,7 @@ class StorageAndDatabaseTests(unittest.TestCase):
         self.assertLess(print_username, print_password)
         self.assertIn("Existing panel credentials were not changed.", script)
 
-    def test_feed_timer_defaults_to_five_minutes_with_one_second_accuracy(self):
+    def test_feed_timer_defaults_to_two_minutes_with_one_second_accuracy(self):
         root = Path(__file__).resolve().parents[1]
         timer = (root / "systemd" / "fragment-ads-feed-update.timer").read_text(
             encoding="utf-8"
@@ -1111,7 +1111,7 @@ class StorageAndDatabaseTests(unittest.TestCase):
         self.assertEqual(
             timer_settings,
             [
-                ["OnCalendar", "*-*-* *:0/5:00"],
+                ["OnCalendar", "*-*-* *:0/2:00"],
                 ["AccuracySec", "1s"],
             ],
         )
@@ -1270,11 +1270,11 @@ install() { return 0; }
             ],
         )
         self.assertIn(
-            "Feed timer is active (every five minutes); next trigger: "
+            "Feed timer is active (every two minutes); next trigger: "
             "Sat 2026-12-19 07:30:00 +0330",
             success.stdout,
         )
-        self.assertEqual(success_analyze_calls, ["calendar *-*-* *:0/5:00"])
+        self.assertEqual(success_analyze_calls, ["calendar *-*-* *:0/2:00"])
 
         restarted, restarted_calls, _ = run_helper(initially_active="1")
         self.assertEqual(restarted.returncode, 0, restarted.stderr)
@@ -1319,7 +1319,7 @@ install() { return 0; }
         self.assertNotEqual(elapsed.returncode, 0)
         self.assertIn("has no scheduled next trigger", elapsed.stderr)
         self.assertIn("\n- 2min", elapsed.stderr)
-        self.assertNotIn("Feed timer is active (every five minutes)", elapsed.stdout)
+        self.assertNotIn("Feed timer is active (every two minutes)", elapsed.stdout)
         self.assertEqual(
             elapsed_calls[-1],
             "list-timers --all --no-legend --no-pager fragment-ads-feed-update.timer",
@@ -1329,12 +1329,12 @@ install() { return 0; }
         self.assertNotEqual(invalid_calendar.returncode, 0)
         self.assertIn("systemd rejected", invalid_calendar.stderr)
         self.assertEqual(invalid_calls, [])
-        self.assertEqual(invalid_analyze_calls, ["calendar *-*-* *:0/5:00"])
+        self.assertEqual(invalid_analyze_calls, ["calendar *-*-* *:0/2:00"])
 
         unreadable_list, unreadable_calls, _ = run_helper(list_fail="1")
         self.assertNotEqual(unreadable_list.returncode, 0)
         self.assertIn("could not read the feed timer next trigger", unreadable_list.stderr)
-        self.assertNotIn("Feed timer is active (every five minutes)", unreadable_list.stdout)
+        self.assertNotIn("Feed timer is active (every two minutes)", unreadable_list.stdout)
         self.assertEqual(
             unreadable_calls[-1],
             "list-timers --all --no-legend --no-pager fragment-ads-feed-update.timer",
