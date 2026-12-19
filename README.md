@@ -40,13 +40,13 @@ Geodata تبلیغات و social از Chocolate4U گرفته می‌شود. نص
 
 ## همگام‌سازی و زمان‌بندی feed
 
-در نصب تازه، پس از دریافت، اعتبارسنجی و همگام‌سازی موفق feed، نصب‌کننده timer سیستم را به‌طور پیش‌فرض فعال می‌کند تا URL ذخیره‌شده در هر اجرا واقعاً از شبکه دریافت شود و feed هر ۲ دقیقه با دقت ۱ ثانیه دوباره بررسی شود. زمان‌بندی از `OnCalendar` استفاده می‌کند تا هر بار اجرای واحد، اجرای بعدی را تقویمی نگه دارد؛ پیش از نصب، عبارت تقویمی با `systemd-analyze calendar` اعتبارسنجی می‌شود، و پس از فعال‌سازی helper خروجی `systemctl list-timers` را بررسی می‌کند و تنها در صورت وجود next trigger موفقیت اعلام می‌کند. درخواست HTTP با هدرهای منع cache ارسال می‌شود. endpointهای معتبرِ تغییرکرده، outboundهای مدیریت‌شده را در `xrayTemplateConfig` جایگزین می‌کنند؛ همین template منبع فهرست Sanaei در `/panel/outbound` است. اگر feed و template تغییری نکرده باشند، config به‌روزرسانی یا سرویس restart نمی‌شود. اگر fetch یا اعتبارسنجی اولیه ناموفق باشد، timer فعال نمی‌شود؛ timer قبلی نیز پیش از بررسی متوقف و غیرفعال می‌شود. این زمان‌بندی geodata یا نسخهٔ Sanaei را به‌روز نمی‌کند.
-
-برای اجرای فوری همگام‌سازی دستی feed ذخیره‌شده:
+در نصب تازه، پس از دریافت و اعتبارسنجی موفق feed، نصب‌کننده فقط یک job در `/etc/cron.d/fragment-ads-feed-update` می‌سازد تا هر ۲ دقیقه همین فرمان را با دسترسی root اجرا کند: `/usr/local/sbin/fragment-ads-update-feed`. سرویس cron فعال می‌شود و timer زمان‌بندی‌شدهٔ feed نصب نمی‌شود؛ اگر timer قدیمی وجود داشته باشد، پیش از نصب cron متوقف و غیرفعال می‌شود. برای به‌روزرسانی دستی outboundها تنها این فرمان لازم است:
 
 ```bash
 sudo fragment-ads-update-feed
 ```
+
+در هر اجرا URL ذخیره‌شده واقعاً از شبکه دریافت می‌شود و درخواست HTTP با هدرهای منع cache ارسال می‌شود. endpointهای معتبرِ تغییرکرده outboundهای مدیریت‌شده را در `xrayTemplateConfig` جایگزین می‌کنند؛ همین template منبع فهرست Sanaei در `/panel/outbound` است. سایر outboundها و ruleهای نامرتبط حفظ می‌شوند. اگر feed و template تغییری نکرده باشند، config به‌روزرسانی یا سرویس restart نمی‌شود. خطای fetch یا اعتبارسنجی اولیه مانع نصب cron می‌شود. این زمان‌بندی geodata یا نسخهٔ Sanaei را به‌روز نمی‌کند.
 
 این دستور URL ذخیره‌شده را بدون نمایش دریافت می‌کند، پاسخ کامل و هر پنج endpoint را اعتبارسنجی می‌کند، template candidate را می‌سازد و با `xray run -test` می‌آزماید. سپس از دیتابیس/template/feed نسخهٔ پشتیبان می‌گیرد، feed را اتمیک جایگزین و `xrayTemplateConfig` را در تراکنش SQLite همگام می‌کند. فقط تغییر در payload یا template موجب restart می‌شود؛ سرویس غیرفعال پیش از اجرا غیرفعال می‌ماند. خطای fetch، schema، checksum، Xray یا runtime باعث rollback به feed و template قبلی می‌شود. پیام خطا عمداً URL و محتوای محرمانه را حذف می‌کند.
 
@@ -65,40 +65,6 @@ sudo systemctl status x-ui
 sudo ls -l /etc/x-ui/backups
 ```
 
-timer را هر زمان می‌توان غیرفعال کرد:
-
-```bash
-sudo systemctl disable --now fragment-ads-feed-update.timer
-```
-
-برای تنظیم فاصلهٔ دلخواه، مثلاً ۱۰ دقیقه، override سیستم‌دی را ویرایش کنید:
-
-```bash
-sudo systemctl edit fragment-ads-feed-update.timer
-```
-
-در ویرایشگر، تقویم پیش‌فرض را پاک و فاصلهٔ جدید را مشخص کنید؛ برای نمونه هر ۱۰ دقیقه:
-
-```ini
-[Timer]
-OnCalendar=
-OnCalendar=*-*-* *:0/10:00
-AccuracySec=1s
-```
-
-بعد از ذخیره:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl restart fragment-ads-feed-update.timer
-```
-
-برای فعال‌کردن دوبارهٔ timer غیرفعال‌شده با فاصلهٔ پیش‌فرض دودقیقه‌ای، اجرا کنید:
-
-```bash
-sudo fragment-ads-enable-feed-timer
-```
-
 ## آزمون محلی
 
 آزمون‌ها فقط ساختار/قواعد و رفتار پایگاه داده را با دادهٔ آزمایشی بررسی می‌کنند و به سرور یا feed واقعی وصل نمی‌شوند. برای اجرای اختیاری اعتبارسنجی integration با Xray رسمی `v26.6.27`، مسیر executable و پوشه‌ای شامل `geoip.dat`, `geosite.dat`, `ads_geosite.dat`, `ads_geoip.dat` را در متغیرهای محیطی زیر قرار دهید؛ آزمون config ساخته‌شده از fixture را با `xray run -test` بررسی می‌کند:
@@ -107,5 +73,5 @@ sudo fragment-ads-enable-feed-timer
 export FRAGMENT_ADS_XRAY_BIN=/path/to/xray
 export FRAGMENT_ADS_XRAY_DATA_DIR=/path/to/geodata
 python3 -m unittest discover -s tests -v
-bash -n bootstrap.sh install.sh scripts/update-feed.sh scripts/update-geodata.sh scripts/enable-feed-timer.sh
+bash -n bootstrap.sh install.sh scripts/install-feed-cron.sh scripts/update-feed.sh scripts/update-geodata.sh
 ```

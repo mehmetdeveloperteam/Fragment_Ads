@@ -103,6 +103,7 @@ if systemctl cat fragment-ads-feed-update.timer >/dev/null 2>&1; then
     systemctl disable --now fragment-ads-feed-update.timer \
         || die "Could not stop the existing feed timer before validating the saved feed."
 fi
+rm -f -- /usr/local/sbin/fragment-ads-enable-feed-timer
 
 for path in /usr/local/x-ui /usr/bin/x-ui \
     /etc/systemd/system/x-ui.service /usr/lib/systemd/system/x-ui.service \
@@ -155,7 +156,7 @@ else
     command -v apt-get >/dev/null || die "apt-get is required."
     export DEBIAN_FRONTEND=noninteractive
     apt-get update
-    apt-get install -y --no-install-recommends ca-certificates curl jq python3 tar
+    apt-get install -y --no-install-recommends ca-certificates cron curl jq python3 tar
     python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' \
         || die "Python 3.10 or newer is required."
     python3 "${HELPER}" verify-default-template --file "${DEFAULT_TEMPLATE}"
@@ -328,7 +329,6 @@ if (( SERVICE_WAS_ACTIVE == 1 )); then
 fi
 
 install -d -o root -g root -m 0755 /usr/local/lib/fragment-ads
-install -d -o root -g root -m 0755 /usr/local/lib/fragment-ads/systemd
 install -o root -g root -m 0755 "${HELPER}" /usr/local/lib/fragment-ads/xray_ads.py
 install -o root -g root -m 0644 "${DEFAULT_TEMPLATE}" \
     /usr/local/lib/fragment-ads/sanaei-v3.4.2-xray-template.json
@@ -336,19 +336,15 @@ install -o root -g root -m 0755 "${SCRIPT_DIR}/scripts/update-feed.sh" \
     /usr/local/sbin/fragment-ads-update-feed
 install -o root -g root -m 0755 "${SCRIPT_DIR}/scripts/update-geodata.sh" \
     /usr/local/sbin/fragment-ads-update-geodata
-install -o root -g root -m 0755 "${SCRIPT_DIR}/scripts/enable-feed-timer.sh" \
-    /usr/local/sbin/fragment-ads-enable-feed-timer
-install -o root -g root -m 0644 "${SCRIPT_DIR}/systemd/fragment-ads-feed-update.service" \
-    /usr/local/lib/fragment-ads/systemd/fragment-ads-feed-update.service
-install -o root -g root -m 0644 "${SCRIPT_DIR}/systemd/fragment-ads-feed-update.timer" \
-    /usr/local/lib/fragment-ads/systemd/fragment-ads-feed-update.timer
+install -o root -g root -m 0755 "${SCRIPT_DIR}/scripts/install-feed-cron.sh" \
+    /usr/local/sbin/fragment-ads-install-feed-cron
 
 if (( EXISTING == 0 || RESUME_PARTIAL == 1 )); then
     bash /usr/local/sbin/fragment-ads-update-feed --bootstrap-default-template
 else
     bash /usr/local/sbin/fragment-ads-update-feed
 fi
-/usr/local/sbin/fragment-ads-enable-feed-timer
+bash /usr/local/sbin/fragment-ads-install-feed-cron
 
 if (( EXISTING == 0 || RESUME_PARTIAL == 1 )); then
     panel_settings="$(/usr/local/x-ui/x-ui setting -show true 2>/dev/null)" \

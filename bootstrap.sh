@@ -110,10 +110,10 @@ PY
 
 for required in \
     install.sh \
+    scripts/install-feed-cron.sh \
     scripts/xray_ads.py \
     scripts/update-feed.sh \
-    assets/sanaei-v3.4.2-xray-template.json \
-    systemd/fragment-ads-feed-update.timer; do
+    assets/sanaei-v3.4.2-xray-template.json; do
     [[ -f "${STAGE_DIR}/${required}" && ! -L "${STAGE_DIR}/${required}" ]] \
         || die "The downloaded source archive is incomplete."
 done
