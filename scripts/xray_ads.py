@@ -55,6 +55,7 @@ SOURCE_SOCIAL_GEOSITE_CATEGORIES = (
 )
 TELEGRAM_GEOSITE_CATEGORY = "TELEGRAM"
 TELEGRAM_GEOIP_CATEGORY = "TELEGRAM"
+CUSTOM_AD_GEOSITE_DOMAINS_FILE = "custom-ad-domains.txt"
 MANAGED_GEOSITE = {
     "ext:ads_geosite.dat:CATEGORY-ADS-ALL",
     *(f"ext:ads_geosite.dat:{category}" for category in SOCIAL_GEOSITE_CATEGORIES),
@@ -1065,6 +1066,105 @@ def _category_codes(data: bytes) -> set[str]:
     return codes
 
 
+def _load_custom_ad_domains(path: Path | None = None) -> tuple[str, ...]:
+    source = path or Path(__file__).with_name(CUSTOM_AD_GEOSITE_DOMAINS_FILE)
+    if source.is_symlink() or not source.is_file():
+        _fail("The custom ad-domain list is missing or unsafe.")
+    try:
+        lines = source.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        _fail("The custom ad-domain list could not be read.")
+
+    domains = []
+    seen = set()
+    for line in lines:
+        domain = line.partition("#")[0].strip().lower()
+        if not domain:
+            continue
+        labels = domain.split(".")
+        if (
+            not domain.isascii()
+            or len(domain) > 253
+            or len(labels) < 2
+            or any(
+                not label
+                or len(label) > 63
+                or not label[0].isalnum()
+                or not label[-1].isalnum()
+                or any(not char.isalnum() and char != "-" for char in label)
+                for label in labels
+            )
+        ):
+            _fail("The custom ad-domain list contains an invalid hostname.")
+        if domain not in seen:
+            domains.append(domain)
+            seen.add(domain)
+    if not domains:
+        _fail("The custom ad-domain list contains no hostnames.")
+    return tuple(domains)
+
+
+def _append_geosite_domains(
+    data: bytes, category: str, domains: tuple[str, ...]
+) -> bytes:
+    wanted = {domain.encode("ascii") for domain in domains}
+    if any(not re.fullmatch(rb"[A-Za-z0-9.-]{1,253}", domain) for domain in wanted):
+        _fail("A custom geosite domain is invalid.")
+
+    updated = []
+    category_name = category.encode("utf-8")
+    matched = False
+    for number, wire, entry in _protobuf_fields(data):
+        if number != 1 or wire != 2 or not isinstance(entry, bytes):
+            _fail("Downloaded geodata has an invalid list entry.")
+        fields = list(_protobuf_fields(entry))
+        names = [
+            value
+            for field, field_wire, value in fields
+            if field == 1 and field_wire == 2 and isinstance(value, bytes)
+        ]
+        if names == [category_name]:
+            matched = True
+            existing_full = set()
+            preserved_fields = []
+            for field, field_wire, domain in fields:
+                if field == 2 and field_wire == 2 and isinstance(domain, bytes):
+                    domain_fields = list(_protobuf_fields(domain))
+                    domain_types = [
+                        value
+                        for domain_field, domain_wire, value in domain_fields
+                        if domain_field == 1 and domain_wire == 0
+                    ]
+                    domain_values = [
+                        value
+                        for domain_field, domain_wire, value in domain_fields
+                        if domain_field == 2
+                        and domain_wire == 2
+                        and isinstance(value, bytes)
+                    ]
+                    if domain_types == [3] and len(domain_values) == 1:
+                        domain_value = domain_values[0].lower()
+                        if domain_value in wanted:
+                            if domain_value in existing_full:
+                                continue
+                            existing_full.add(domain_value)
+                preserved_fields.append((field, field_wire, domain))
+            fields = preserved_fields
+            fields.extend(
+                (
+                    2,
+                    2,
+                    _encode_protobuf_fields([(1, 0, 3), (2, 2, domain)]),
+                )
+                for domain in sorted(wanted - existing_full)
+            )
+            entry = _encode_protobuf_fields(fields)
+        updated.append((number, wire, entry))
+    if not matched:
+        _fail("Downloaded geosite data is missing a required category.")
+    return _encode_protobuf_fields(updated)
+
+
 def verify_checksum(payload: bytes, sidecar: bytes, expected: str) -> None:
     try:
         lines = [line.strip() for line in sidecar.decode("ascii").splitlines() if line.strip()]
@@ -1105,6 +1205,9 @@ def refresh_geodata(output_dir: Path) -> None:
     ):
         if source != target:
             site = _rename_geosite_category(site, source, target)
+    site = _append_geosite_domains(
+        site, "CATEGORY-ADS-ALL", _load_custom_ad_domains()
+    )
     _private_write(output_dir / "ads_geosite.dat", site, 0o644)
     _private_write(output_dir / "ads_geoip.dat", ip_data, 0o644)
 

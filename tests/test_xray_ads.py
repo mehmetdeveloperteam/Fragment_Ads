@@ -968,14 +968,54 @@ class StorageAndDatabaseTests(unittest.TestCase):
                 + bytes_field(1, entry("TELEGRAM"))
             )
 
+    def test_custom_ad_domain_list_normalizes_and_deduplicates_hostnames(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "custom-ad-domains.txt"
+            path.write_text(
+                "# Custom hosts\n Example.com \nexample.com\n\n", encoding="utf-8"
+            )
+            self.assertEqual(installer._load_custom_ad_domains(path), ("example.com",))
+
+            for content in ("", "not-a-domain", "bad..example.com", "-bad.example.com"):
+                with self.subTest(content=content):
+                    path.write_text(content, encoding="utf-8")
+                    with self.assertRaises(installer.ConfigError):
+                        installer._load_custom_ad_domains(path)
+
     def test_geodata_refresh_accepts_current_case_insensitive_category_names(self):
         entry = lambda name: bytes_field(1, name.encode()) + bytes_field(2, b"\x0a\x01x")
+        full_domain = lambda name: varint(8) + varint(3) + bytes_field(2, name.encode())
+        custom_domains = installer._load_custom_ad_domains()
+        self.assertTrue(
+            {
+                "www.googletagservices.com",
+                "fundingchoicesmessages.google.com",
+                "ad.doubleclick.net",
+                "imasdk.googleapis.com",
+                "www.googleadservices.com",
+            }.issubset(set(custom_domains))
+        )
+        self.assertNotIn("api.vistasazanroad.com", custom_domains)
         site_categories = (
             "CATEGORY-ADS-ALL",
             *installer.SOURCE_SOCIAL_GEOSITE_CATEGORIES,
             "TELEGRAM",
         )
-        site = b"".join(bytes_field(1, entry(name)) for name in site_categories)
+        site_entries = []
+        for name in site_categories:
+            domains = (
+                [
+                    full_domain("ad.doubleclick.net"),
+                    full_domain("ad.doubleclick.net"),
+                ]
+                if name == "CATEGORY-ADS-ALL"
+                else [b"\x0a\x01x"]
+            )
+            site_entry = bytes_field(1, name.encode()) + b"".join(
+                bytes_field(2, domain) for domain in domains
+            )
+            site_entries.append(bytes_field(1, site_entry))
+        site = b"".join(site_entries)
         ip_data = bytes_field(1, entry("TELEGRAM"))
         site_sum = f"{hashlib.sha256(site).hexdigest()}  geosite.dat\n".encode()
         ip_sum = f"{hashlib.sha256(ip_data).hexdigest()}  geoip.dat\n".encode()
@@ -996,6 +1036,47 @@ class StorageAndDatabaseTests(unittest.TestCase):
                 "CATEGORY-SOCIAL-MEDIA-!CN", normalized_categories
             )
             self.assertEqual((Path(temp_dir) / "ads_geoip.dat").read_bytes(), ip_data)
+            ads_domains = []
+            for number, wire, category in installer._protobuf_fields(normalized_site):
+                if number != 1 or wire != 2:
+                    continue
+                category_fields = list(installer._protobuf_fields(category))
+                category_name = next(
+                    value.decode()
+                    for field, field_wire, value in category_fields
+                    if field == 1 and field_wire == 2
+                )
+                if category_name != "CATEGORY-ADS-ALL":
+                    continue
+                for field, field_wire, domain in category_fields:
+                    if field != 2 or field_wire != 2:
+                        continue
+                    domain_fields = list(installer._protobuf_fields(domain))
+                    domain_type = next(
+                        value
+                        for domain_field, domain_wire, value in domain_fields
+                        if domain_field == 1 and domain_wire == 0
+                    )
+                    domain_value = next(
+                        value.decode()
+                        for domain_field, domain_wire, value in domain_fields
+                        if domain_field == 2 and domain_wire == 2
+                    )
+                    if domain_type == 3:
+                        ads_domains.append(domain_value)
+            self.assertEqual(
+                set(ads_domains), set(custom_domains)
+            )
+            self.assertEqual(len(ads_domains), len(set(ads_domains)))
+            self.assertNotIn("api.vistasazanroad.com", ads_domains)
+            self.assertEqual(
+                installer._append_geosite_domains(
+                    normalized_site,
+                    "CATEGORY-ADS-ALL",
+                    custom_domains,
+                ),
+                normalized_site,
+            )
 
     def test_release_extractor_rejects_archive_traversal(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -1274,6 +1355,12 @@ chown() { return 0; }
             'install -o root -g root -m 0755 "${HELPER}" '
             "/usr/local/lib/fragment-ads/xray_ads.py",
             installer_script,
+        )
+        self.assertRegex(
+            installer_script,
+            r'install -o root -g root -m 0644 '
+            r'"\$\{SCRIPT_DIR\}/scripts/custom-ad-domains.txt" \\\s+'
+            r"/usr/local/lib/fragment-ads/custom-ad-domains.txt",
         )
 
     def test_existing_panel_xray_version_gate(self):

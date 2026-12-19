@@ -36,7 +36,17 @@ Feed باید JSON معتبر UTF-8 و شامل دقیقاً پنج endpoint ب�
 - inboundهای جدیدی که بعداً در پنل می‌سازید به‌طور خودکار از این تغییرات ارث نمی‌برند؛ برای مسیریابی دامنه‌ای، sniffing را در تنظیمات همان inbound فعال کنید.
 - UDP/QUIC تضمین نمی‌شود؛ پشتیبانی آن به transport/security واقعی endpointها و نسخهٔ Xray وابسته است. نصب‌گر عمداً UDP را مفروض نمی‌گیرد.
 
-Geodata تبلیغات و social از Chocolate4U گرفته می‌شود. نصب‌گر دسته‌های upstream شامل `CATEGORY-ADS-ALL`، `CATEGORY-SOCIAL-MEDIA-!CN`، `CATEGORY-SOCIAL-MEDIA-CN`، `CATEGORY-SOCIAL-MEDIA-IR` و `TELEGRAM` را در geosite و `TELEGRAM` را در geoip بررسی می‌کند؛ بررسی نام دسته‌ها نسبت به بزرگی/کوچکی حروف حساس نیست. چون Xray `!` را در نام دستهٔ ext نمی‌پذیرد، پس از بررسی checksum، نام `CATEGORY-SOCIAL-MEDIA-!CN` در نسخهٔ محلی geosite به `CATEGORY-SOCIAL-MEDIA-NON-CN` تبدیل می‌شود؛ رکوردها و دامنه‌های آن تغییر نمی‌کنند. SHA-256 sidecar upstream پیش از این تبدیل بررسی می‌شود؛ checksum ناموجود/نامعتبر یا دستهٔ مفقود باعث توقف می‌شود. فایل‌های پایهٔ geoip/geosite Sanaei نیز برای محافظ‌های داخلی در کنار فایل‌های Chocolate4U باقی می‌مانند.
+Geodata تبلیغات و social از Chocolate4U گرفته می‌شود. نصب‌گر دسته‌های upstream شامل `CATEGORY-ADS-ALL`، `CATEGORY-SOCIAL-MEDIA-!CN`، `CATEGORY-SOCIAL-MEDIA-CN`، `CATEGORY-SOCIAL-MEDIA-IR` و `TELEGRAM` را در geosite و `TELEGRAM` را در geoip بررسی می‌کند؛ بررسی نام دسته‌ها نسبت به بزرگی/کوچکی حروف حساس نیست. چون Xray `!` را در نام دستهٔ ext نمی‌پذیرد، پس از بررسی checksum، نام `CATEGORY-SOCIAL-MEDIA-!CN` در نسخهٔ محلی geosite به `CATEGORY-SOCIAL-MEDIA-NON-CN` تبدیل می‌شود؛ رکوردها و دامنه‌های آن تغییر نمی‌کنند. hostnameهای فهرست سفارشی به‌صورت `Full` به `CATEGORY-ADS-ALL` افزوده می‌شوند؛ SHA-256 upstream پیش از این تغییر بررسی می‌شود و checksum ناموجود/نامعتبر یا دستهٔ مفقود باعث توقف می‌شود. فایل‌های پایهٔ geoip/geosite Sanaei نیز برای محافظ‌های داخلی در کنار فایل‌های Chocolate4U باقی می‌مانند.
+
+برای افزودن دامنه‌های تبلیغاتی، هر hostname را در یک خط از `scripts/custom-ad-domains.txt` اضافه کنید. خطوط خالی و توضیحات پس از `#` نادیده گرفته می‌شوند؛ hostname نامعتبر باعث توقف به‌روزرسانی می‌شود. نصب‌گر فایل را کنار helper در `/usr/local/lib/fragment-ads/custom-ad-domains.txt` قرار می‌دهد و هر اجرای geodata updater آن را دوباره می‌خواند. برای فعال‌کردن این فهرست در سرور موجود، از checkout پروژه اجرا کنید:
+
+```bash
+sudo install -o root -g root -m 0755 scripts/xray_ads.py /usr/local/lib/fragment-ads/xray_ads.py
+sudo install -o root -g root -m 0644 scripts/custom-ad-domains.txt /usr/local/lib/fragment-ads/custom-ad-domains.txt
+sudo fragment-ads-update-geodata
+```
+
+پس از آن، برای دامنه‌های جدید فقط فهرست را به‌روز و فایل را به همین مسیر کپی کنید، سپس `sudo fragment-ads-update-geodata` را اجرا کنید.
 
 ## همگام‌سازی و زمان‌بندی feed
 

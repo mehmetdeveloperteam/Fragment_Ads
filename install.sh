@@ -330,6 +330,8 @@ fi
 
 install -d -o root -g root -m 0755 /usr/local/lib/fragment-ads
 install -o root -g root -m 0755 "${HELPER}" /usr/local/lib/fragment-ads/xray_ads.py
+install -o root -g root -m 0644 "${SCRIPT_DIR}/scripts/custom-ad-domains.txt" \
+    /usr/local/lib/fragment-ads/custom-ad-domains.txt
 install -o root -g root -m 0644 "${DEFAULT_TEMPLATE}" \
     /usr/local/lib/fragment-ads/sanaei-v3.4.2-xray-template.json
 install -o root -g root -m 0755 "${SCRIPT_DIR}/scripts/update-feed.sh" \
